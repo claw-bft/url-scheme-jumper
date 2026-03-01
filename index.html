@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL Scheme 跳转器</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        
+        .shake {
+            animation: shake 0.4s ease-in-out;
+        }
+        
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.5; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+        
+        .pulse-ring::before {
+            content: '';
+            position: absolute;
+            inset: -4px;
+            border-radius: inherit;
+            border: 2px solid currentColor;
+            animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+        }
+        
+        .scheme-tag {
+            transition: all 0.2s;
+        }
+        
+        .scheme-tag:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center p-4">
+    <div class="w-full max-w-lg">
+        <!-- 主卡片 -->
+        <div class="glass-panel rounded-3xl shadow-2xl overflow-hidden">
+            <!-- 头部 -->
+            <div class="bg-gradient-to-r from-indigo-600 to-purple-600 p-6 text-white">
+                <div class="flex items-center gap-3 mb-2">
+                    <div class="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
+                        </svg>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold">URL Scheme 跳转</h1>
+                        <p class="text-indigo-100 text-sm">支持任意协议链接跳转</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 输入区域 -->
+            <div class="p-6 space-y-6">
+                <!-- URL 输入框 -->
+                <div class="space-y-2">
+                    <label class="block text-sm font-semibold text-gray-700 flex items-center justify-between">
+                        <span>跳转链接</span>
+                        <span id="scheme-badge" class="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-600 hidden">未知协议</span>
+                    </label>
+                    <div class="relative">
+                        <input 
+                            type="text" 
+                            id="url-input" 
+                            placeholder="输入链接，如 snssdk1128://home 或 https://example.com"
+                            class="w-full px-4 py-3 pr-12 bg-gray-50 border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:bg-white focus:outline-none transition-all text-gray-800 placeholder-gray-400"
+                            autocomplete="off"
+                        >
+                        <button 
+                            id="clear-btn"
+                            class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 hidden"
+                            onclick="clearInput()"
+                        >
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+                    <p class="text-xs text-gray-500">支持 http/https、自定义 scheme（如 snssdk1128://、weixin:// 等）</p>
+                </div>
+
+                <!-- 快捷标签 -->
+                <div class="space-y-2">
+                    <label class="block text-sm font-semibold text-gray-700">快捷选择</label>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="setUrl('https://www.google.com')" class="scheme-tag px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg text-sm font-medium border border-blue-100 hover:bg-blue-100">
+                            Google
+                        </button>
+                        <button onclick="setUrl('snssdk1128://home')" class="scheme-tag px-3 py-1.5 bg-red-50 text-red-600 rounded-lg text-sm font-medium border border-red-100 hover:bg-red-100">
+                            抖音首页
+                        </button>
+                        <button onclick="setUrl('weixin://')" class="scheme-tag px-3 py-1.5 bg-green-50 text-green-600 rounded-lg text-sm font-medium border border-green-100 hover:bg-green-100">
+                            微信
+                        </button>
+                        <button onclick="setUrl('alipays://platformapi/startapp')" class="scheme-tag px-3 py-1.5 bg-blue-50 text-sky-600 rounded-lg text-sm font-medium border border-sky-100 hover:bg-sky-100">
+                            支付宝
+                        </button>
+                        <button onclick="setUrl('tbopen://m.taobao.com')" class="scheme-tag px-3 py-1.5 bg-orange-50 text-orange-600 rounded-lg text-sm font-medium border border-orange-100 hover:bg-orange-100">
+                            淘宝
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 跳转按钮 -->
+                <button 
+                    id="jump-btn"
+                    onclick="handleJump()"
+                    class="relative w-full py-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white font-bold rounded-xl shadow-lg shadow-indigo-500/30 hover:shadow-indigo-500/50 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 flex items-center justify-center gap-2 group disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled
+                >
+                    <span>立即跳转</span>
+                    <svg class="w-5 h-5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                    </svg>
+                </button>
+
+                <!-- 提示信息 -->
+                <div id="tips" class="hidden space-y-2">
+                    <div class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-800">
+                        <div class="flex items-start gap-2">
+                            <svg class="w-5 h-5 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                            </svg>
+                            <div>
+                                <p class="font-semibold">提示</p>
+                                <p class="text-amber-700 mt-1">自定义 scheme（如 snssdk1128://）需要设备上安装对应 App 才能打开。</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 历史记录 -->
+            <div class="border-t border-gray-100 p-6 bg-gray-50/50">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-sm font-semibold text-gray-700">最近使用</h3>
+                    <button onclick="clearHistory()" class="text-xs text-gray-500 hover:text-red-600 transition-colors">清空</button>
+                </div>
+                <div id="history-list" class="space-y-2 max-h-32 overflow-y-auto">
+                    <p class="text-sm text-gray-400 text-center py-2">暂无记录</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 页脚 -->
+        <p class="text-center text-white/60 text-sm mt-6">
+            在浏览器控制台查看跳转日志
+        </p>
+    </div>
+
+    <script>
+        const urlInput = document.getElementById('url-input');
+        const jumpBtn = document.getElementById('jump-btn');
+        const clearBtn = document.getElementById('clear-btn');
+        const schemeBadge = document.getElementById('scheme-badge');
+        const tips = document.getElementById('tips');
+        const historyList = document.getElementById('history-list');
+
+        let history = JSON.parse(localStorage.getItem('urlHistory') || '[]');
+
+        // 初始化
+        updateHistory();
+        urlInput.addEventListener('input', handleInput);
+        urlInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && urlInput.value.trim()) {
+                handleJump();
+            }
+        });
+
+        function handleInput() {
+            const value = urlInput.value.trim();
+            
+            // 显示/隐藏清除按钮
+            clearBtn.classList.toggle('hidden', !value);
+            
+            // 验证并更新按钮状态
+            if (value) {
+                jumpBtn.disabled = false;
+                detectScheme(value);
+            } else {
+                jumpBtn.disabled = true;
+                schemeBadge.classList.add('hidden');
+                tips.classList.add('hidden');
+            }
+        }
+
+        function detectScheme(url) {
+            try {
+                const urlObj = new URL(url);
+                const protocol = urlObj.protocol.replace(':', '');
+                
+                schemeBadge.textContent = protocol;
+                schemeBadge.classList.remove('hidden');
+                
+                // 根据协议类型显示不同样式
+                schemeBadge.className = 'text-xs px-2 py-1 rounded-full font-medium ' + 
+                    (protocol === 'https' || protocol === 'http' 
+                        ? 'bg-green-100 text-green-700' 
+                        : 'bg-purple-100 text-purple-700');
+                
+                // 非 http/https 显示提示
+                if (protocol !== 'https' && protocol !== 'http') {
+                    tips.classList.remove('hidden');
+                } else {
+                    tips.classList.add('hidden');
+                }
+            } catch (e) {
+                // 可能是自定义 scheme 没有 // 
+                if (url.includes('://')) {
+                    const scheme = url.split('://')[0];
+                    schemeBadge.textContent = scheme;
+                    schemeBadge.className = 'text-xs px-2 py-1 rounded-full font-medium bg-purple-100 text-purple-700';
+                    schemeBadge.classList.remove('hidden');
+                    tips.classList.remove('hidden');
+                } else {
+                    schemeBadge.classList.add('hidden');
+                    tips.classList.add('hidden');
+                }
+            }
+        }
+
+        function setUrl(url) {
+            urlInput.value = url;
+            handleInput();
+            urlInput.focus();
+        }
+
+        function clearInput() {
+            urlInput.value = '';
+            handleInput();
+            urlInput.focus();
+        }
+
+        function handleJump() {
+            const url = urlInput.value.trim();
+            
+            if (!url) {
+                shakeInput();
+                return;
+            }
+
+            // 添加到历史记录
+            addToHistory(url);
+            
+            // 控制台日志
+            console.log(`[URL Scheme] 准备跳转: ${url}`);
+            console.log(`[URL Scheme] 时间: ${new Date().toLocaleString()}`);
+            
+            // 执行跳转
+            try {
+                window.location.href = url;
+                
+                // 如果是自定义 scheme，通常不会立即跳转，提示用户
+                if (!url.startsWith('http')) {
+                    setTimeout(() => {
+                        alert('若未自动跳转，请确保已安装对应 App');
+                    }, 500);
+                }
+            } catch (e) {
+                console.error('[URL Scheme] 跳转失败:', e);
+                alert('跳转失败: ' + e.message);
+            }
+        }
+
+        function shakeInput() {
+            urlInput.parentElement.classList.add('shake');
+            setTimeout(() => {
+                urlInput.parentElement.classList.remove('shake');
+            }, 400);
+        }
+
+        function addToHistory(url) {
+            // 去重并移到顶部
+            history = history.filter(item => item !== url);
+            history.unshift(url);
+            // 最多保留 10 条
+            history = history.slice(0, 10);
+            localStorage.setItem('urlHistory', JSON.stringify(history));
+            updateHistory();
+        }
+
+        function updateHistory() {
+            if (history.length === 0) {
+                historyList.innerHTML = '<p class="text-sm text-gray-400 text-center py-2">暂无记录</p>';
+                return;
+            }
+
+            historyList.innerHTML = history.map(url => `
+                <div class="flex items-center justify-between group p-2 hover:bg-white rounded-lg transition-colors cursor-pointer" onclick="setUrl('${url.replace(/'/g, "\\'")}')">
+                    <div class="flex items-center gap-2 overflow-hidden">
+                        <span class="text-xs px-1.5 py-0.5 rounded ${url.startsWith('http') ? 'bg-green-100 text-green-600' : 'bg-purple-100 text-purple-600'}">
+                            ${url.split('://')[0]}
+                        </span>
+                        <span class="text-sm text-gray-600 truncate">${url}</span>
+                    </div>
+                    <button onclick="event.stopPropagation(); removeFromHistory('${url.replace(/'/g, "\\'")}')" class="opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 transition-all">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function removeFromHistory(url) {
+            history = history.filter(item => item !== url);
+            localStorage.setItem('urlHistory', JSON.stringify(history));
+            updateHistory();
+        }
+
+        function clearHistory() {
+            history = [];
+            localStorage.removeItem('urlHistory');
+            updateHistory();
+        }
+    </script>
+</body>
+</html>
